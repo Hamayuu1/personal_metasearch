@@ -1,0 +1,17 @@
+# Lingkungan virtual dan cache Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Konfigurasi lokal dan kredensial
+.env
+searxng/settings.yml
+searxng/limiter.toml
+
+# Berkas sistem dan editor
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
