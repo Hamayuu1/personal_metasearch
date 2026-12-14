@@ -1,4 +1,5 @@
 import asyncio
+import os
 from urllib.parse import urlparse
 import httpx
 
@@ -33,7 +34,12 @@ async def verify_single_link(client: httpx.AsyncClient, url: str) -> bool:
         return False
 
 
-async def filter_valid_results(raw_results: list, category: str, limit: int = 20) -> list:
+async def filter_valid_results(
+    raw_results: list,
+    category: str,
+    limit: int = 24,
+    proxy_url: str | None = None,
+) -> list:
     seen_urls = set()
     candidates = []
 
@@ -50,9 +56,15 @@ async def filter_valid_results(raw_results: list, category: str, limit: int = 20
         candidates.append((item, target_url))
 
     candidates = candidates[:limit]
-    timeout = httpx.Timeout(4.0, connect=3.0)
+    timeout = httpx.Timeout(5.0, connect=3.5)
+    active_proxy = proxy_url if proxy_url is not None else (os.getenv("OUTBOUND_PROXY", "").strip() or None)
 
-    async with httpx.AsyncClient(headers=DEFAULT_HEADERS, timeout=timeout, verify=False) as client:
+    async with httpx.AsyncClient(
+        headers=DEFAULT_HEADERS,
+        timeout=timeout,
+        verify=False,
+        proxies=active_proxy,
+    ) as client:
         tasks = [verify_single_link(client, url) for _, url in candidates]
         statuses = await asyncio.gather(*tasks)
 
