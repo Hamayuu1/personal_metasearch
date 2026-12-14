@@ -25,7 +25,12 @@ def _interleave_results(result_lists: list[list]) -> list:
     return merged
 
 
-async def process_image_search(image_bytes: bytes, user_hint: str, proxy_url: str | None) -> tuple[dict, list, int]:
+async def process_image_search(
+    image_bytes: bytes,
+    user_hint: str,
+    category: str,
+    proxy_url: str | None,
+) -> tuple[dict, list, int]:
     visual_task = search_reverse_image(image_bytes, proxy_url=proxy_url)
     ocr_task = asyncio.to_thread(extract_text_from_image, image_bytes)
 
@@ -42,7 +47,10 @@ async def process_image_search(image_bytes: bytes, user_hint: str, proxy_url: st
     ocr_web_results = []
     if text_queries:
         async with httpx.AsyncClient() as local_client:
-            search_tasks = [fetch_raw_results_async(local_client, q_text, "general") for q_text in text_queries]
+            search_tasks = [
+                fetch_raw_results_async(local_client, q_text, category)
+                for q_text in text_queries
+            ]
             batches = await asyncio.gather(*search_tasks, return_exceptions=True)
 
         valid_batches = []
@@ -55,7 +63,12 @@ async def process_image_search(image_bytes: bytes, user_hint: str, proxy_url: st
 
     combined_raw = _interleave_results([visual_results, ocr_web_results])
     raw_count = len(combined_raw)
-    valid_results = await filter_valid_results(combined_raw, "general", limit=24, proxy_url=proxy_url)
+    valid_results = await filter_valid_results(
+        combined_raw,
+        category,
+        limit=24,
+        proxy_url=proxy_url,
+    )
 
     return ocr_data, valid_results, raw_count
 
@@ -87,11 +100,10 @@ def index():
                 uploaded_preview = f"data:{mime_type};base64,{b64_str}"
 
                 ocr_info, results, raw_count = asyncio.run(
-                    process_image_search(image_bytes, query, proxy_url)
+                    process_image_search(image_bytes, query, category, proxy_url)
                 )
                 stats["raw_count"] = raw_count
                 stats["valid_count"] = len(results)
-                category = "general"
             except Exception as exc:
                 error_message = f"Gagal memproses pencarian berbasis gambar: {exc}"
 
