@@ -9,39 +9,105 @@
 <body>
     <div class="container">
         <h1>Mesin Pencari Mandiri</h1>
-        <form class="search-form" method="GET" action="/">
-            <input type="text" name="q" value="{{ query }}" placeholder="Masukkan kata kunci pencarian..." required>
-            <select name="category">
+
+        <form class="search-form" id="searchForm" method="POST" action="/" enctype="multipart/form-data">
+            <input
+                type="text"
+                name="q"
+                id="queryInput"
+                value="{{ query }}"
+                placeholder="Ketik kata kunci atau unggah / tempel (Ctrl+V) gambar..."
+            >
+
+            <label class="upload-btn" for="imageInput" title="Unggah gambar untuk mencari sumber informasinya">
+                Pilih Gambar
+            </label>
+            <input type="file" name="image" id="imageInput" accept="image/*" hidden>
+
+            <select name="category" id="categorySelect">
                 <option value="general" {% if category == 'general' %}selected{% endif %}>Web &amp; Teks</option>
                 <option value="images" {% if category == 'images' %}selected{% endif %}>Gambar</option>
             </select>
-            <button type="submit">Cari</button>
+
+            <button type="submit" id="submitBtn">Cari</button>
         </form>
+
+        <div class="preview-bar" id="previewBar" style="display: none;">
+            <img id="localPreviewImg" src="" alt="Pratinjau gambar">
+            <div class="preview-meta">
+                <span id="fileNameLabel">Gambar siap dicari</span>
+                <small>Opsional, tambahkan kata kunci pendukung di kotak teks lalu tekan Cari.</small>
+            </div>
+            <button type="button" class="clear-btn" id="clearImageBtn">Hapus</button>
+        </div>
 
         {% if error_message %}
             <div class="error">{{ error_message }}</div>
         {% endif %}
 
-        {% if query and not error_message %}
+        {% if uploaded_preview %}
+            <div class="analysis-card">
+                <img class="analysis-thumb" src="{{ uploaded_preview }}" alt="Gambar yang dicari">
+                <div class="analysis-body">
+                    <div class="analysis-label">Penelusuran Visual &amp; Ekstraksi Teks Luring</div>
+                    {% if ocr_info and ocr_info.full_text %}
+                        <p class="analysis-summary">
+                            <strong>Teks Terdeteksi:</strong> {{ ocr_info.full_text }}
+                        </p>
+                    {% else %}
+                        <p class="analysis-summary">
+                            Tidak ada tulisan terbaca pada gambar. Sistem memprioritaskan pencocokan visual langsung.
+                        </p>
+                    {% endif %}
+
+                    {% if ocr_info and ocr_info.queries %}
+                        <div class="analysis-queries">
+                            <strong>Kueri Pencarian:</strong>
+                            {% for q_used in ocr_info.queries %}
+                                <span class="query-chip">{{ q_used }}</span>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+
+        {% if (query or uploaded_preview) and not error_message %}
             <div class="stats">
                 Menampilkan {{ stats.valid_count }} tautan aktif yang lolos verifikasi HTTP dari {{ stats.raw_count }} hasil mentah.
             </div>
 
             {% if not results %}
                 <div class="empty-state">
-                    Tidak ada tautan aktif yang ditemukan untuk kata kunci tersebut.
+                    Tidak ada tautan aktif yang ditemukan untuk pencarian tersebut.
                 </div>
             {% elif category == 'general' %}
                 {% for item in results %}
                     <div class="result-card">
-                        <div class="result-meta">
-                            <span class="badge">AKTIF ({{ item.engine }})</span>
-                            {{ item.url }}
+                        <div class="result-row">
+                            {% if item.img_src %}
+                                <img
+                                    class="result-thumb"
+                                    src="{{ item.img_src }}"
+                                    alt="Pratinjau"
+                                    loading="lazy"
+                                    onerror="this.style.display='none'"
+                                >
+                            {% endif %}
+                            <div class="result-content">
+                                <div class="result-meta">
+                                    {% if item.match_type %}
+                                        <span class="badge badge-type">{{ item.match_type }}</span>
+                                    {% endif %}
+                                    <span class="badge">AKTIF ({{ item.engine }})</span>
+                                    {{ item.url }}
+                                </div>
+                                <a class="result-title" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">
+                                    {{ item.title or item.url }}
+                                </a>
+                                <p class="result-snippet">{{ item.content }}</p>
+                            </div>
                         </div>
-                        <a class="result-title" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">
-                            {{ item.title or item.url }}
-                        </a>
-                        <p class="result-snippet">{{ item.content }}</p>
                     </div>
                 {% endfor %}
             {% else %}
@@ -63,5 +129,65 @@
             {% endif %}
         {% endif %}
     </div>
+
+    <script>
+        const searchForm = document.getElementById("searchForm");
+        const queryInput = document.getElementById("queryInput");
+        const imageInput = document.getElementById("imageInput");
+        const previewBar = document.getElementById("previewBar");
+        const localPreviewImg = document.getElementById("localPreviewImg");
+        const fileNameLabel = document.getElementById("fileNameLabel");
+        const clearImageBtn = document.getElementById("clearImageBtn");
+        const submitBtn = document.getElementById("submitBtn");
+
+        function showPreview(file) {
+            if (!file || !file.type.startsWith("image/")) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                localPreviewImg.src = e.target.result;
+                fileNameLabel.textContent = file.name || "Gambar dari clipboard";
+                previewBar.style.display = "flex";
+            };
+            reader.readAsDataURL(file);
+        }
+
+        imageInput.addEventListener("change", () => {
+            if (imageInput.files.length > 0) {
+                showPreview(imageInput.files[0]);
+            }
+        });
+
+        clearImageBtn.addEventListener("click", () => {
+            imageInput.value = "";
+            previewBar.style.display = "none";
+            localPreviewImg.src = "";
+        });
+
+        window.addEventListener("paste", (event) => {
+            const items = event.clipboardData?.items || [];
+            for (const item of items) {
+                if (item.type.startsWith("image/")) {
+                    const file = item.getAsFile();
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    imageInput.files = dt.files;
+                    showPreview(file);
+                    break;
+                }
+            }
+        });
+
+        searchForm.addEventListener("submit", (event) => {
+            const hasText = queryInput.value.trim().length > 0;
+            const hasImage = imageInput.files.length > 0;
+            if (!hasText && !hasImage) {
+                event.preventDefault();
+                queryInput.focus();
+                return;
+            }
+            submitBtn.disabled = true;
+            submitBtn.textContent = hasImage ? "Memindai..." : "Mencari...";
+        });
+    </script>
 </body>
 </html>
