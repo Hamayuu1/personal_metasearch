@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mesin Pencari Mandiri</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Mesin Pencari Mandiri</h1>
+        <form class="search-form" method="GET" action="/">
+            <input type="text" name="q" value="{{ query }}" placeholder="Masukkan kata kunci pencarian..." required>
+            <select name="category">
+                <option value="general" {% if category == 'general' %}selected{% endif %}>Web &amp; Teks</option>
+                <option value="images" {% if category == 'images' %}selected{% endif %}>Gambar</option>
+            </select>
+            <button type="submit">Cari</button>
+        </form>
+
+        {% if error_message %}
+            <div class="error">{{ error_message }}</div>
+        {% endif %}
+
+        {% if query and not error_message %}
+            <div class="stats">
+                Menampilkan {{ stats.valid_count }} tautan aktif yang lolos verifikasi HTTP dari {{ stats.raw_count }} hasil mentah.
+            </div>
+
+            {% if not results %}
+                <div class="empty-state">
+                    Tidak ada tautan aktif yang ditemukan untuk kata kunci tersebut.
+                </div>
+            {% elif category == 'general' %}
+                {% for item in results %}
+                    <div class="result-card">
+                        <div class="result-meta">
+                            <span class="badge">AKTIF ({{ item.engine }})</span>
+                            {{ item.url }}
+                        </div>
+                        <a class="result-title" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">
+                            {{ item.title or item.url }}
+                        </a>
+                        <p class="result-snippet">{{ item.content }}</p>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="image-grid">
+                    {% for item in results %}
+                        <div class="image-card">
+                            <a href="{{ item.img_src }}" target="_blank" rel="noopener noreferrer">
+                                <img src="{{ item.img_src }}" alt="{{ item.title }}" loading="lazy">
+                            </a>
+                            <div class="image-info">
+                                <span class="badge">{{ item.engine }}</span>
+                                <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">
+                                    {{ item.title or 'Buka Halaman Sumber' }}
+                                </a>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endif %}
+    </div>
+</body>
+</html>
