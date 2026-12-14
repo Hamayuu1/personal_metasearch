@@ -1,3 +1,5 @@
 flask==3.1.0
-httpx==0.28.1
+httpx[socks]==0.27.2
 python-dotenv==1.0.1
+rapidocr-onnxruntime
+PicImageSearch
