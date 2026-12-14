@@ -1,0 +1,44 @@
+use_default_settings: true
+
+server:
+  secret_key: "ultrasecretkey"
+  limiter: false
+  image_proxy: true
+
+search:
+  safe_search: 0
+  formats:
+    - html
+    - json
+
+outgoing:
+  request_timeout: 6.0
+  max_request_timeout: 10.0
+
+engines:
+  - name: yandex
+    disabled: false
+  - name: yandex images
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: bing images
+    disabled: false
+  - name: yahoo
+    disabled: false
+  - name: startpage
+    disabled: false
+  - name: mojeek
+    disabled: false
+  - name: brave
+    disabled: true
+  - name: brave images
+    disabled: true
+  - name: qwant
+    disabled: true
+  - name: qwant images
+    disabled: true
+  - name: duckduckgo
+    disabled: true
+  - name: google cse
+    disabled: true
